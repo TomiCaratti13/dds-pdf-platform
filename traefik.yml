@@ -5,7 +5,7 @@ entryPoints:
 providers:
   file:
     filename: /etc/traefik/dynamic.yml
-    watch: false
+    watch: true
 
 accessLog: {}
 log:

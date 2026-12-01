@@ -6,11 +6,11 @@ y un frente web. La base está implementada; la optimización con el set
 oficial y la defensa del TP se completan mediante issues del equipo.
 
 ## Repositorios
-- [extract](https://github.com/TomiCaratti13/dds-pdf-extract): Go + MuPDF, extracción en memoria, admisión y Markdown.
-- [ingest](https://github.com/TomiCaratti13/dds-pdf-ingest): FastAPI, recepción y orquestación HTTP.
-- [documents](https://github.com/TomiCaratti13/dds-pdf-documents): FastAPI + TinyDB, CRUD y checksum único.
-- [web](https://github.com/TomiCaratti13/dds-pdf-web): React + Vite, biblioteca y laboratorio Markdown.
-- Este repo: gateway Caddy, Compose, contratos, scripts de carga e informe.
+- [extract](https://github.com/TomiCaratti13/dds-pdf-extract): Go + MuPDF, extracción en memoria, caché SHA-256, rate limit, detección de imágenes y Markdown.
+- [ingest](https://github.com/TomiCaratti13/dds-pdf-ingest): FastAPI, recepción en memoria y Orquestador SAGA con Retry, Circuit Breaker, Cache, Rate Limit y Correlation ID.
+- [documents](https://github.com/TomiCaratti13/dds-pdf-documents): FastAPI + TinyDB, CRUD, búsqueda `?q=`, paginación y checksum único.
+- [web](https://github.com/TomiCaratti13/dds-pdf-web): React + Vite, biblioteca modular y laboratorio Markdown.
+- Este repo: gateway Traefik, Service Discovery con Consul, Compose, contratos, scripts de carga (Caddy en stress compose), auditoría de seguridad e informe.
 
 ## Puesta en marcha
 Requiere Git y Docker Desktop con contenedores Linux.

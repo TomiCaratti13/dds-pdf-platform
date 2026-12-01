@@ -92,14 +92,26 @@ http:
   services:
     extract-svc:
       loadBalancer:
+        healthCheck:
+          path: "/health"
+          interval: "10s"
+          timeout: "2s"
         servers:
           - url: "http://extract:8080"
     ingest-svc:
       loadBalancer:
+        healthCheck:
+          path: "/health"
+          interval: "10s"
+          timeout: "2s"
         servers:
           - url: "http://ingest:8000"
     documents-svc:
       loadBalancer:
+        healthCheck:
+          path: "/health"
+          interval: "10s"
+          timeout: "2s"
         servers:
           - url: "http://documents:8000"
     consul-svc:

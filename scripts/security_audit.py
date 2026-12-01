@@ -39,10 +39,14 @@ def audit() -> int:
     checks.append(("Gateway Traefik: Security Headers (nosniff, frameDeny)", "contentTypeNosniff: true" in dynamic_cfg, "traefik-dynamic.yml"))
     checks.append(("Gateway Traefik: Rate Limiting configurado", "rateLimit:" in dynamic_cfg, "traefik-dynamic.yml"))
 
-    # 4. Prevención de XSS en Frontend
-    web_jsx = (ROOT / "dds-pdf-web/src/main.jsx").read_text(encoding="utf-8")
-    no_raw_html = "rehype-raw" not in web_jsx and "dangerouslySetInnerHTML" not in web_jsx
-    checks.append(("Frontend React: Prevención XSS en Markdown (sin HTML crudo)", no_raw_html, "src/main.jsx"))
+    # 4. Prevención de XSS en Frontend (todos los componentes .js/.jsx en src/)
+    web_src = ROOT / "dds-pdf-web/src"
+    xss_findings = []
+    for src_file in list(web_src.rglob("*.jsx")) + list(web_src.rglob("*.js")):
+        txt = src_file.read_text(encoding="utf-8", errors="ignore")
+        if "rehype-raw" in txt or "dangerouslySetInnerHTML" in txt:
+            xss_findings.append(str(src_file.relative_to(web_src)))
+    checks.append(("Frontend React: Prevención XSS en Markdown (sin HTML crudo en src/)", len(xss_findings) == 0, ", ".join(xss_findings) or "src/**/*.jsx"))
 
     # 5. Escaneo de secretos expuestos en código fuente
     leaked_secrets = []
