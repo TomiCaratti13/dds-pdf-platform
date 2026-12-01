@@ -1,10 +1,19 @@
 name: dds-pdf
 services:
+  consul:
+    image: hashicorp/consul:1.15
+    command: ["agent", "-dev", "-client=0.0.0.0", "-config-dir=/etc/consul.d"]
+    ports: ["8500:8500"]
+    volumes: ["./consul:/etc/consul.d:ro"]
+    cpus: '0.25'
+    mem_limit: 128m
   gateway:
-    image: caddy:2-alpine
+    image: traefik:v3.2
     ports: ["8080:8080"]
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
-    depends_on: [ingest, documents, extract, web]
+    volumes:
+      - "./traefik.yml:/etc/traefik/traefik.yml:ro"
+      - "./traefik-dynamic.yml:/etc/traefik/dynamic.yml:ro"
+    depends_on: [consul, ingest, documents, extract, web]
     cpus: '0.5'
     mem_limit: 128m
   extract:
@@ -13,6 +22,10 @@ services:
       MAX_FILE_SIZE: '12582912'
       MAX_INFLIGHT: '1'
       GOMAXPROCS: '1'
+      CACHE_SIZE: '64'
+      CACHE_TTL_SECONDS: '300'
+      RATE_LIMIT_RPS: '500'
+      RATE_LIMIT_BURST: '500'
     cpus: '1.0'
     mem_limit: 512m
   ingest:
@@ -20,7 +33,14 @@ services:
     environment:
       EXTRACT_URL: http://extract:8080
       DOCUMENTS_URL: http://documents:8000
+      CONSUL_HTTP_ADDR: http://consul:8500
       MAX_INFLIGHT: '4'
+      MAX_RETRIES: '2'
+      CB_FAILURE_THRESHOLD: '3'
+      CB_RECOVERY_TIMEOUT: '10'
+      RATE_LIMIT_RPS: '100'
+      RATE_LIMIT_BURST: '100'
+      CACHE_MAX_SIZE: '128'
     cpus: '0.5'
     mem_limit: 256m
   documents:

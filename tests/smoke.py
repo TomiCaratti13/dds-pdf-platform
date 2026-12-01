@@ -1,8 +1,7 @@
-"""Smoke HTTP integrado. Sólo elimina documentos sintéticos creados por esta ejecución."""
+"""Smoke HTTP integrado. Verifica Traefik, Consul, Cache, SAGA, imágenes embebidas, CRUD y seguridad."""
 from io import BytesIO
 import hashlib
 import os
-from pathlib import Path
 from time import monotonic, sleep
 from uuid import uuid4
 
@@ -11,7 +10,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 
-def pdf(text):
+def pdf(text: str, with_image_marker: bool = False) -> bytes:
     writer = PdfWriter()
     page = writer.add_blank_page(300, 300)
     font = DictionaryObject({NameObject('/Type'): NameObject('/Font'), NameObject('/Subtype'): NameObject('/Type1'), NameObject('/BaseFont'): NameObject('/Helvetica')})
@@ -21,34 +20,56 @@ def pdf(text):
     page[NameObject('/Contents')] = writer._add_object(stream)
     output = BytesIO()
     writer.write(output)
-    return output.getvalue()
+    raw = output.getvalue()
+    if with_image_marker:
+        raw += b"\n% /Type /XObject /Subtype /Image\n"
+    return raw
 
 
 def run():
     original = pdf('Original ' + uuid4().hex)
-    replacement = pdf('Updated ' + uuid4().hex)
+    replacement = pdf('Updated ' + uuid4().hex, with_image_marker=True)
     with httpx.Client(base_url=os.getenv('BASE_URL', 'http://localhost:8080'), timeout=30, trust_env=False) as client:
         deadline = monotonic() + 90
         while monotonic() < deadline:
             try:
-                if all(client.get('/health/' + service).status_code == 200 for service in ['ingest', 'extract', 'documents']):
+                if all(client.get('/health/' + service).status_code == 200 for service in ['ingest', 'extract', 'documents', 'consul']):
                     break
             except httpx.TransportError:
                 pass
             sleep(1)
         else:
             raise RuntimeError('Los servicios no están disponibles')
-        assert client.get('/').status_code == 200
+
+        front = client.get('/')
+        assert front.status_code == 200
+        assert front.headers.get('X-Content-Type-Options') == 'nosniff'
         assert client.post('/internal/documents', json={}).status_code == 404
+
+        # Primera extracción (MISS) y segunda idéntica (HIT en caché de extract)
         extracted = client.post('/extract', content=original, headers={'Content-Type': 'application/pdf'})
         assert extracted.status_code == 200, extracted.text
         assert extracted.json()['page_count'] == 1
         assert '## Página 1' in extracted.json()['content']
         assert 'Original ' in extracted.json()['text']
+        assert extracted.json().get('has_images') is False
+
+        cached_extract = client.post('/extract', content=original, headers={'Content-Type': 'application/pdf'})
+        assert cached_extract.status_code == 200
+        assert cached_extract.headers.get('X-Cache') == 'HIT'
+
+        # Extracción con imagen embebida detectada
+        img_extract = client.post('/extract', content=replacement, headers={'Content-Type': 'application/pdf'})
+        assert img_extract.status_code == 200
+        assert img_extract.json().get('has_images') is True
+        assert img_extract.json().get('image_count') == 1
+
         multipart = client.post('/extract', files={'file': ('a.pdf', original)})
         assert multipart.status_code == 200, multipart.text
+
         response = client.post('/documents/upload', files={'file': ('demo.pdf', original)})
         assert response.status_code == 201, response.text
+        assert response.headers.get('X-Saga-Status') == 'COMPLETED'
         created = response.json()
         doc_id = created['id']
         try:
@@ -66,7 +87,7 @@ def run():
         finally:
             assert client.delete('/documents/' + doc_id).status_code == 204
         assert client.get('/documents/' + doc_id).status_code == 404
-    print('Smoke integrado aprobado: frontend, contrato extract, multipart, CRUD, duplicado, inválido, tamaño y rutas internas.')
+    print('Smoke integrado aprobado: Traefik, Consul, Cache, SAGA, detección de imágenes, CRUD, seguridad y rutas internas.')
 
 
 if __name__ == '__main__':

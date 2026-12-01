@@ -1,0 +1,60 @@
+{
+  "services": [
+    {
+      "id": "dds-pdf-extract-1",
+      "name": "dds-pdf-extract",
+      "tags": ["pdf", "extract", "go", "mupdf", "stateless"],
+      "address": "extract",
+      "port": 8080,
+      "check": {
+        "id": "extract-health",
+        "name": "Extract HTTP Health Check",
+        "http": "http://extract:8080/health",
+        "interval": "10s",
+        "timeout": "2s"
+      }
+    },
+    {
+      "id": "dds-pdf-ingest-1",
+      "name": "dds-pdf-ingest",
+      "tags": ["pdf", "ingest", "orchestrator", "saga", "fastapi", "stateless"],
+      "address": "ingest",
+      "port": 8000,
+      "check": {
+        "id": "ingest-health",
+        "name": "Ingest HTTP Health Check",
+        "http": "http://ingest:8000/health",
+        "interval": "10s",
+        "timeout": "2s"
+      }
+    },
+    {
+      "id": "dds-pdf-documents-1",
+      "name": "dds-pdf-documents",
+      "tags": ["pdf", "documents", "tinydb", "stateful"],
+      "address": "documents",
+      "port": 8000,
+      "check": {
+        "id": "documents-health",
+        "name": "Documents HTTP Health Check",
+        "http": "http://documents:8000/health",
+        "interval": "10s",
+        "timeout": "2s"
+      }
+    },
+    {
+      "id": "dds-pdf-web-1",
+      "name": "dds-pdf-web",
+      "tags": ["pdf", "frontend", "react", "vite"],
+      "address": "web",
+      "port": 80,
+      "check": {
+        "id": "web-health",
+        "name": "Frontend HTTP Health Check",
+        "http": "http://web:80/",
+        "interval": "10s",
+        "timeout": "2s"
+      }
+    }
+  ]
+}

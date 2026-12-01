@@ -1,0 +1,112 @@
+http:
+  middlewares:
+    security-headers:
+      headers:
+        frameDeny: true
+        contentTypeNosniff: true
+        referrerPolicy: "no-referrer"
+        customResponseHeaders:
+          X-Gateway: "Traefik"
+    rate-limit:
+      rateLimit:
+        average: 200
+        burst: 200
+    retry-extract:
+      retry:
+        attempts: 2
+        initialInterval: 50ms
+    rewrite-health:
+      replacePath:
+        path: "/health"
+    rewrite-consul-health:
+      replacePath:
+        path: "/v1/status/leader"
+    block-internal-path:
+      replacePath:
+        path: "/__internal_blocked__"
+
+  routers:
+    internal-block:
+      rule: "PathPrefix(`/internal`)"
+      priority: 300
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "block-internal-path"]
+      service: ingest-svc
+
+    extract-api:
+      rule: "Path(`/extract`)"
+      priority: 200
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "rate-limit", "retry-extract"]
+      service: extract-svc
+
+    health-extract:
+      rule: "Path(`/health/extract`)"
+      priority: 200
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "rewrite-health"]
+      service: extract-svc
+
+    health-ingest:
+      rule: "Path(`/health/ingest`)"
+      priority: 200
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "rewrite-health"]
+      service: ingest-svc
+
+    health-documents:
+      rule: "Path(`/health/documents`)"
+      priority: 200
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "rewrite-health"]
+      service: documents-svc
+
+    health-consul:
+      rule: "Path(`/health/consul`)"
+      priority: 200
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "rewrite-consul-health"]
+      service: consul-svc
+
+    documents-write:
+      rule: "PathPrefix(`/documents`) && (Method(`POST`) || Method(`PUT`))"
+      priority: 150
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "rate-limit"]
+      service: ingest-svc
+
+    documents-read:
+      rule: "PathPrefix(`/documents`) && (Method(`GET`) || Method(`DELETE`))"
+      priority: 150
+      entryPoints: ["web"]
+      middlewares: ["security-headers", "rate-limit"]
+      service: documents-svc
+
+    web-frontend:
+      rule: "PathPrefix(`/`)"
+      priority: 10
+      entryPoints: ["web"]
+      middlewares: ["security-headers"]
+      service: web-svc
+
+  services:
+    extract-svc:
+      loadBalancer:
+        servers:
+          - url: "http://extract:8080"
+    ingest-svc:
+      loadBalancer:
+        servers:
+          - url: "http://ingest:8000"
+    documents-svc:
+      loadBalancer:
+        servers:
+          - url: "http://documents:8000"
+    consul-svc:
+      loadBalancer:
+        servers:
+          - url: "http://consul:8500"
+    web-svc:
+      loadBalancer:
+        servers:
+          - url: "http://web:80"
