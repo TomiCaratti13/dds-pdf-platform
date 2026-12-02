@@ -7,6 +7,16 @@ services:
     volumes: ["./consul:/etc/consul.d:ro"]
     cpus: '0.25'
     mem_limit: 128m
+  mongo:
+    image: mongo:7
+    volumes: ["mongo_data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    cpus: '0.5'
+    mem_limit: 512m
   gateway:
     image: traefik:v3.2
     ports: ["8080:8080"]
@@ -46,8 +56,13 @@ services:
   documents:
     build: ./repos/dds-pdf-documents
     environment:
-      DB_PATH: /data/documents.json
-    volumes: ["documents:/data"]
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: pdflab
+      MONGO_COLLECTION: documents
+      MONGO_TIMEOUT_MS: '5000'
+    depends_on:
+      mongo:
+        condition: service_healthy
     cpus: '0.5'
     mem_limit: 256m
   web:
@@ -55,4 +70,4 @@ services:
     cpus: '0.25'
     mem_limit: 64m
 volumes:
-  documents:
+  mongo_data:

@@ -31,13 +31,27 @@
     {
       "id": "dds-pdf-documents-1",
       "name": "dds-pdf-documents",
-      "tags": ["pdf", "documents", "tinydb", "stateful"],
+      "tags": ["pdf", "documents", "mongodb", "stateless"],
       "address": "documents",
       "port": 8000,
       "check": {
         "id": "documents-health",
         "name": "Documents HTTP Health Check",
         "http": "http://documents:8000/health",
+        "interval": "10s",
+        "timeout": "2s"
+      }
+    },
+    {
+      "id": "dds-pdf-mongo-1",
+      "name": "dds-pdf-mongo",
+      "tags": ["database", "nosql", "mongodb", "backing-service"],
+      "address": "mongo",
+      "port": 27017,
+      "check": {
+        "id": "mongo-health",
+        "name": "MongoDB TCP Health Check",
+        "tcp": "mongo:27017",
         "interval": "10s",
         "timeout": "2s"
       }

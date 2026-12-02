@@ -8,22 +8,22 @@ oficial y la defensa del TP se completan mediante issues del equipo.
 ## Repositorios
 - [extract](https://github.com/TomiCaratti13/dds-pdf-extract): Go + MuPDF, extracción en memoria, caché SHA-256, rate limit, detección de imágenes y Markdown.
 - [ingest](https://github.com/TomiCaratti13/dds-pdf-ingest): FastAPI, recepción en memoria y Orquestador SAGA con Retry, Circuit Breaker, Cache, Rate Limit y Correlation ID.
-- [documents](https://github.com/TomiCaratti13/dds-pdf-documents): FastAPI + TinyDB, CRUD, búsqueda `?q=`, paginación y checksum único.
+- [documents](https://github.com/TomiCaratti13/dds-pdf-documents): FastAPI + MongoDB (`pymongo`), CRUD, búsqueda `?q=`, paginación e índice único nativo en `checksum`.
 - [web](https://github.com/TomiCaratti13/dds-pdf-web): React + Vite, biblioteca modular y laboratorio Markdown.
-- Este repo: gateway Traefik, Service Discovery con Consul, Compose, contratos, scripts de carga (Caddy en stress compose), auditoría de seguridad e informe.
+- Este repo: gateway Traefik, Service Discovery con Consul, MongoDB (`mongo:7`), Compose, contratos, scripts de carga (Caddy en stress compose), auditoría de seguridad e informe.
 
 ## Puesta en marcha
 Requiere Git y Docker Desktop con contenedores Linux.
 Clonar este repo y preparar los otros cuatro:
 PowerShell: `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1`
 Linux/macOS: `sh scripts/setup.sh`
-Luego `docker compose up --build` y abrir http://localhost:8080.
-Para detener: `docker compose down`. El volumen de documents conserva datos.
+Luego `docker compose up --build` y abrir http://localhost:8080 (Consul UI en http://localhost:8500).
+Para detener: `docker compose down`. El volumen `mongo_data` conserva los documentos en MongoDB.
 
 ## Flujo
-Browser → gateway → ingest → extract → documents.
+Browser → gateway (Traefik) → ingest (SAGA) → extract → documents → MongoDB.
 GET/DELETE van del gateway a documents; el laboratorio /extract omite la base.
-TinyDB sólo se escala verticalmente en esta base: una réplica con volumen local.
+MongoDB opera como Backing Service (Factor IV) con volumen persistente, permitiendo escalar horizontalmente `documents`.
 [Contratos](docs/contracts.md) · [Informe](docs/informe-tp-carga.md).
 
 ## TP de carga
